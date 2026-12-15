@@ -1,5 +1,7 @@
 # dsh-qoder-pku
 
+现社区上将 Qoder 连入 DSH 的插件都是基于个人版 Qoder 开发的，考虑到 PKU 提供的 Qoder 为团队教育版，没有 PAT、API 等，无法使用上述插件，故编写此插件，方便 PKU 师生调用（但只要有 Qoder 账号均可使用本插件）。
+
 一个精简的 DSH 插件：把 Qoder 桌面端（国内版 `com.qodercn.app.stable`、国际版 `com.qoder.app.stable`）的登录态或手动 PAT 接到 DeepSeek Harness，注册 `qoder` / `qoder-global` 两个供应商。
 
 ## 功能
@@ -9,8 +11,6 @@
 - 模型目录来自上游 `model/list`，附内置快照作离线回退；`auto`/`fast` 等路由器已过滤。
 - 每个模型可单独设置上下文预算和默认思考强度；支持关闭思考的模型会多一个 `off` 档。
 - 输入框右侧显示积分胶囊，设置页显示用量、凭据状态和模型配置。
-
-不做：多账号池、每日签到/活动、故障转移、活动弹窗。
 
 ## 安装
 
