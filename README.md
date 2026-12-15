@@ -1,0 +1,59 @@
+# Qoder 本地连接
+
+一个精简的 DSH 插件：把 Qoder 桌面端（国内版 `com.qodercn.app.stable`、国际版 `com.qoder.app.stable`）的登录态或手动 PAT 接到 DeepSeek Harness，注册 `qoder` / `qoder-global` 两个供应商。
+
+## 功能
+
+- Qoder 桌面端凭据自动读取（Windows DPAPI + Chromium OSCrypt v10），不写回、不上传登录文件。
+- 手动 PAT 优先于环境变量，再回退到桌面登录；PAT 存放在 DSH credentials 记录中，不写进配置文件。
+- 模型目录来自上游 `model/list`，附内置快照作离线回退；`auto`/`fast` 等路由器已过滤。
+- 每个模型可单独设置上下文预算和默认思考强度；支持关闭思考的模型会多一个 `off` 档。
+- 输入框右侧显示积分胶囊，设置页显示用量、凭据状态和模型配置。
+
+不做：多账号池、每日签到/活动、故障转移、活动弹窗。
+
+## 安装
+
+```powershell
+# 在 DSH 里安装本地 bundle
+plugin_manager install_bundle target=C:\Users\joy_c\.dsh\local-plugins\dsh-connect-qoder
+```
+
+安装后旧插件 `@dmh2002/dsh-connect-qoder` 需要停用；本插件不读取也不迁移它的配置与凭据。旧配置里的 `contextBudgets` / `thinkingEfforts` 不会自动带入，请在新设置页重新选择。
+
+## 设置
+
+打开 设置 → Qoder：
+
+- 国内版 / 国际版各自开关，关闭后不再向 DSH 提供该供应商的模型。
+- 凭据：填写 `pt-...` 手动 PAT（会先交换 jobToken 验证），或清除后回退到环境变量 / 桌面登录。
+- 用量：显示 `userQuota` 与组织资源包的剩余额度、上限、过期和刷新时间。
+- 模型：每个模型的上下文预算、默认思考强度。上游未提供 `max_output_tokens` 时不发送 `max_tokens`。
+
+DSH 的模型选择器负责选模型；`qoder` 对应国内版，`qoder-global` 对应国际版。
+
+## 环境变量
+
+- 国内版：`QODERCN_PERSONAL_ACCESS_TOKEN`
+- 国际版：`QODER_PERSONAL_ACCESS_TOKEN`
+
+优先级：手动 PAT（设置页/credentials） > 环境变量 PAT > Qoder 桌面登录。
+
+## 凭据行为
+
+- 桌面登录从 `%APPDATA%\com.qodercn.app.stable`（CN）或 `%APPDATA%\com.qoder.app.stable`（Global）读取 `auth.v1.dat`、`Local State`、`auth.machine-id`。
+- `Local State` 的 `encrypted_key` 由 Windows DPAPI 保护，用 PowerShell `ProtectedData.Unprotect` 解开；AES 密钥按文件 mtime/size 缓存。
+- `auth.v1.dat` 按 Chromium OSCrypt v10 解码（AES-256-GCM）。
+- 桌面 refresh token 只在内存中刷新，不写回 Qoder 的登录文件。
+- 旧的 `regions.cn.pat` 配置不会被读取，也不会被修改。
+
+## 开发
+
+```powershell
+# 语法检查
+node --check index.js
+node --check client.js
+Get-ChildItem src\*.js | ForEach-Object { node --check $_.FullName }
+```
+
+模块没有构建步骤；客户端 `client.js` 由 DSH 的 client loader 直接在浏览器中加载。
