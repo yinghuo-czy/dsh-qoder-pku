@@ -1,4 +1,4 @@
-# Qoder 本地连接
+# dsh-qoder-pku
 
 一个精简的 DSH 插件：把 Qoder 桌面端（国内版 `com.qodercn.app.stable`、国际版 `com.qoder.app.stable`）的登录态或手动 PAT 接到 DeepSeek Harness，注册 `qoder` / `qoder-global` 两个供应商。
 
@@ -16,10 +16,8 @@
 
 ```powershell
 # 在 DSH 里安装本地 bundle
-plugin_manager install_bundle target=C:\Users\joy_c\.dsh\local-plugins\dsh-connect-qoder
+plugin_manager install_bundle target=C:\Users\joy_c\.dsh\local-plugins\dsh-qoder-pku
 ```
-
-安装后旧插件 `@dmh2002/dsh-connect-qoder` 需要停用；本插件不读取也不迁移它的配置与凭据。旧配置里的 `contextBudgets` / `thinkingEfforts` 不会自动带入，请在新设置页重新选择。
 
 ## 设置
 
@@ -45,8 +43,6 @@ DSH 的模型选择器负责选模型；`qoder` 对应国内版，`qoder-global`
 - `Local State` 的 `encrypted_key` 由 Windows DPAPI 保护，用 PowerShell `ProtectedData.Unprotect` 解开；AES 密钥按文件 mtime/size 缓存。
 - `auth.v1.dat` 按 Chromium OSCrypt v10 解码（AES-256-GCM）。
 - 桌面 refresh token 只在内存中刷新，不写回 Qoder 的登录文件。
-- 旧的 `regions.cn.pat` 配置不会被读取，也不会被修改。
-
 ## 开发
 
 ```powershell
@@ -57,3 +53,7 @@ Get-ChildItem src\*.js | ForEach-Object { node --check $_.FullName }
 ```
 
 模块没有构建步骤；客户端 `client.js` 由 DSH 的 client loader 直接在浏览器中加载。
+
+## 参考与致谢
+
+本项目的协议行为和 DSH 适配器实现参考了社区插件 `@dmh2002/dsh-connect-qoder`（MIT，Copyright (c) 2026 LaoDing），并按其公开行为重新实现；未复制其完整源文件。感谢原作者的工作，完整声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -1,6 +1,6 @@
 {
-  "name": "@local/dsh-connect-qoder-local",
-  "displayName": "Qoder Local Bridge",
+  "name": "dsh-qoder-pku",
+  "displayName": "dsh-qoder-pku",
   "version": "0.1.0",
   "private": true,
   "description": "Connect Qoder desktop accounts to DeepSeek Harness: desktop credential auto-discovery, manual PAT, model and thinking configuration, and credit readouts.",

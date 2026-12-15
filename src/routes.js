@@ -5,7 +5,7 @@
  */
 import { REGIONS, QoderUpstream } from "./upstream.js";
 
-const ROUTE_PREFIX = "/plugins/qoder-local";
+const ROUTE_PREFIX = "/plugins/dsh-qoder-pku";
 
 function json(res, status, body) {
   const text = JSON.stringify(body);

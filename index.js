@@ -1,5 +1,5 @@
 /**
- * Qoder Local Bridge — Host entry.
+ * dsh-qoder-pku — Host entry.
  *
  * Registers the `qoder` (CN) and `qoder-global` providers, the plugin's HTTP
  * routes, and the settings schema. Credentials come from (in order) a stored
@@ -11,7 +11,7 @@ import { QoderAdapter } from "./src/adapter.js";
 import { QoderUpstream } from "./src/upstream.js";
 import { createUsageReader, registerRoutes } from "./src/routes.js";
 
-export const name = "qoder-local";
+export const name = "dsh-qoder-pku";
 export const inject = ["llm"];
 
 const regionConfig = z.object({
@@ -33,7 +33,7 @@ function regionConfigOf(config, region) {
 }
 
 export function apply(ctx, config) {
-  const namespace = "qoder-local";
+  const namespace = "dsh-qoder-pku";
   const effective = config && typeof config === "object" ? config : {};
   const credentials = ctx.get("credentials");
   const upstreams = {};
@@ -106,12 +106,12 @@ export function apply(ctx, config) {
       for (const dispose of disposers) {
         try { dispose(); } catch { /* ignore */ }
       }
-    }, "qoder-local: web routes");
+    }, "dsh-qoder-pku: web routes");
   });
 
   ctx.effect(() => () => {
     for (const release of releases) {
       try { if (typeof release === "function") release(); } catch { /* ignore */ }
     }
-  }, "qoder-local: provider registration");
+  }, "dsh-qoder-pku: provider registration");
 }

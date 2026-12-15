@@ -1,6 +1,6 @@
-# Local, self-maintained Qoder provider for DeepSeek Harness.
+# dsh-qoder-pku: Qoder provider for DeepSeek Harness.
 # The entry id is also the settings namespace and the /plugins/<id>/... route prefix.
 - insert:
-    - id: qoder-local
-      name: '@local/dsh-connect-qoder-local'
+    - id: dsh-qoder-pku
+      name: 'dsh-qoder-pku'
       config: {}

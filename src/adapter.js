@@ -134,7 +134,7 @@ export class QoderAdapter extends LlmAdapter {
         this.catalogFailedAt = Date.now();
         this.catalogAt = 0;
         if (typeof this.ctx?.logger?.warn === "function") {
-          this.ctx.logger.warn(`[qoder-local] model catalogue refresh failed, using fallback: ${String(error?.message ?? error).slice(0, 160)}`);
+          this.ctx.logger.warn(`[dsh-qoder-pku] model catalogue refresh failed, using fallback: ${String(error?.message ?? error).slice(0, 160)}`);
         }
       } finally {
         this.catalogPromise = undefined;

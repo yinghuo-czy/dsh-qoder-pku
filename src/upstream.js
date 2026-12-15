@@ -317,7 +317,7 @@ export class QoderUpstream {
     let pat = "";
     if (this.credentials && typeof this.credentials.readRecord === "function") {
       try {
-        pat = readPatFromRecord(await this.credentials.readRecord(`qoder-local/${this.region}-pat`));
+        pat = readPatFromRecord(await this.credentials.readRecord(`dsh-qoder-pku/${this.region}-pat`));
       } catch {
         pat = "";
       }

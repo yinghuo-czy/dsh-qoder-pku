@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Qoder 本地连接",
+    "title": "dsh-qoder-pku",
     "description": "直连 Qoder 桌面端或手动 PAT，向 DSH 提供国内版/国际版模型、上下文预算、思考强度与积分显示。"
   }
 }

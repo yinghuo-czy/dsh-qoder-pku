@@ -1,13 +1,13 @@
 window.__ModuleLoader__.load({
-	id: "@local/dsh-connect-qoder-local",
+	id: "dsh-qoder-pku",
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
 		const react = require("react");
 		const h = react.createElement;
-		const NS = "qoder-local";
-		const ROUTE = "/plugins/qoder-local";
-		const name = "qoder-local-client";
+		const NS = "dsh-qoder-pku";
+		const ROUTE = "/plugins/dsh-qoder-pku";
+		const name = "dsh-qoder-pku-client";
 		const inject = ["slots", "locale"];
 		const REGIONS = [
 			{ key: "cn", provider: "qoder", labelKey: "region.cn" },
@@ -463,7 +463,7 @@ window.__ModuleLoader__.load({
 
 		function apply(ctx) {
 			try {
-				ctx.effect(() => ctx.locale.register(NS, LOCALES), "qoder-local: copy");
+				ctx.effect(() => ctx.locale.register(NS, LOCALES), "dsh-qoder-pku: copy");
 				const t = ctx.locale.bind(NS);
 				const forms = ctx.get("configForms");
 				const getScope = () => forms?.get?.(NS);
@@ -479,13 +479,13 @@ window.__ModuleLoader__.load({
 
 				ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
 					name: "conversation.input.right",
-					id: "qoder-local-composer-credits",
+					id: "dsh-qoder-pku-composer-credits",
 					order: 4,
 					locale: NS,
 					inject: () => ({ t, getScope }),
 				}, ComposerCreditsGate));
 			} catch (error) {
-				console.error("[qoder-local] client apply failed:", error);
+				console.error("[dsh-qoder-pku] client apply failed:", error);
 			}
 		}
 

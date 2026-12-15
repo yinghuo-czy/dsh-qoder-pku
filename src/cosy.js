@@ -8,7 +8,7 @@
  *
  * This module is pure: no network, no filesystem, no DSH imports.
  *
- * @module @local/dsh-connect-qoder-local/cosy
+ * @module dsh-qoder-pku/cosy
  */
 import { createCipheriv, createHash, publicEncrypt, randomBytes, randomUUID } from "node:crypto";
 
