@@ -109,6 +109,11 @@ export async function buildQoderMessages(messages, options = {}) {
   const out = [];
   if (typeof system === "string" && system.trim()) out.push(structuredMessage("system", system));
   const toolNames = latestToolCallNames(messages);
+  // Tool-call blocks without a name are omitted from the assistant message below.
+  // Their tool results then have no matching call, and Qoder rejects an orphaned
+  // role:"tool" message with HTTP 400 provider_error. Track the ids of the calls
+  // that actually survive conversion so orphaned results can be dropped.
+  const convertedToolCallIds = new Set();
 
   for (const message of messages) {
     if (!message || typeof message !== "object") continue;
@@ -153,6 +158,7 @@ export async function buildQoderMessages(messages, options = {}) {
           function: { name, arguments: typeof block.arguments === "string" ? block.arguments : "{}" },
         });
       }
+      for (const call of toolCalls) convertedToolCallIds.add(call.id);
       if (toolCalls.length > 0) {
         const messageOut = structuredMessage("assistant", text);
         messageOut.tool_calls = toolCalls;
@@ -163,11 +169,13 @@ export async function buildQoderMessages(messages, options = {}) {
       continue;
     }
     if (role === "tool") {
+      const callId = String(message.toolCallId ?? message.source?.callId ?? "");
+      if (!callId || !convertedToolCallIds.has(callId)) continue;
       const text = textOf(blocks);
       const messageOut = structuredMessage("tool", text);
-      const name = toolNames.get(String(message.toolCallId ?? message.source?.callId ?? ""));
+      const name = toolNames.get(callId);
       if (name) messageOut.name = name;
-      if (typeof message.toolCallId === "string" && message.toolCallId) messageOut.tool_call_id = message.toolCallId;
+      messageOut.tool_call_id = callId;
       out.push(messageOut);
     }
   }
