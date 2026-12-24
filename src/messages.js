@@ -171,8 +171,21 @@ export async function buildQoderMessages(messages, options = {}) {
     if (role === "tool") {
       const callId = String(message.toolCallId ?? message.source?.callId ?? "");
       if (!callId || !convertedToolCallIds.has(callId)) continue;
-      const text = textOf(blocks);
+      let text = textOf(blocks);
+      const imageUrls = [];
+      for (const block of blocks) {
+        if (!block || typeof block !== "object" || block.type !== "image") continue;
+        if (block.offloaded) {
+          text += `\n[image omitted to fit request limits: ${block.attachment?.name ?? block.attachment?.mediaType ?? "image"}]`;
+          continue;
+        }
+        if (typeof resolveImage !== "function") throw new Error("Qoder image input is unavailable: no attachment resolver");
+        imageUrls.push(await resolveImage(block.attachment, signal));
+      }
       const messageOut = structuredMessage("tool", text);
+      if (imageUrls.length > 0) {
+        messageOut.contents = imageUrls.map((url) => ({ type: "image_url", image_url: { url } }));
+      }
       const name = toolNames.get(callId);
       if (name) messageOut.name = name;
       messageOut.tool_call_id = callId;
