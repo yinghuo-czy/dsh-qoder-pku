@@ -14,6 +14,48 @@ import { buildQoderMessages, latestUserText, toolDefinitions } from "./messages.
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 const CATALOG_RETRY_MS = 30 * 1000;
 const IMAGE_TARGET = { width: 2048, height: 2048, maxImageBytes: 1024 * 1024, imageTargetBytes: 1024 * 1024 };
+// Qoder's gateway rejects encoded request bodies above 30 MiB (31,457,280 bytes)
+// with a misleading HTTP 413 message citing 52,428,800 bytes. Leave headroom so
+// ordinary follow-up turns do not immediately hit the ceiling again.
+const GATEWAY_HARD_ENCODED_BYTES = 30 * 1024 * 1024;
+const MAX_ENCODED_BODY_BYTES = 28 * 1024 * 1024;
+const TARGET_ENCODED_BODY_BYTES = 24 * 1024 * 1024;
+const BODY_ENVELOPE_OVERHEAD_BYTES = 4096;
+
+function encodedBodyBytesOf(messages, tools) {
+  const jsonBytes = Buffer.byteLength(JSON.stringify({ messages, tools }), "utf8") + BODY_ENVELOPE_OVERHEAD_BYTES;
+  return Math.ceil(jsonBytes / 3) * 4;
+}
+
+function retainedImagesInOrder(requestMessages) {
+  const images = [];
+  for (const message of requestMessages) {
+    if (!message || (message.role !== "user" && message.role !== "tool")) continue;
+    for (const block of Array.isArray(message.content) ? message.content : []) {
+      if (block?.type === "image" && block.offloaded !== true) images.push(block.attachment);
+    }
+  }
+  return images;
+}
+
+function imageOffloadCountForBudget(encodedBytes, retainedImages, urlLengthById) {
+  if (retainedImages.length === 0) return 0;
+  const bytesToFree = Math.max(1, encodedBytes - TARGET_ENCODED_BODY_BYTES);
+  let freed = 0;
+  let count = 0;
+  for (const attachment of retainedImages) {
+    const key = attachment?.attachmentId;
+    const urlLen = (key !== undefined ? urlLengthById.get(key) : undefined) ?? 0;
+    // Estimate the base64 contribution saved after cosy encoding, minus the
+    // placeholder text that replaces the image block on the next request.
+    const partEncoded = Math.ceil((urlLen + 45) / 3) * 4;
+    const saved = Math.max(0, partEncoded - 260);
+    freed += saved;
+    count += 1;
+    if (freed >= bytesToFree) break;
+  }
+  return count;
+}
 
 function textOfUsage(usage) {
   const readCount = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
@@ -72,6 +114,7 @@ function mapError(error, signal) {
         return new LlmError(message, "CONTEXT_WINDOW_EXCEEDED", options);
       }
       return new LlmError(message, "INVALID_REQUEST", options);
+    case "payload-too-large": return new LlmError(message, "INVALID_REQUEST", options);
     case "rate-limited": return new LlmError(message, "RATE_LIMIT", options);
     case "transient": return new LlmError(message, "SERVER", options);
     case "missing-credential": return new LlmError(message, "MISSING_CREDENTIAL", options);
@@ -80,6 +123,7 @@ function mapError(error, signal) {
       if (status === 401 || status === 403) return new LlmError(message, "AUTH", options);
       if (status === 429) return new LlmError(message, "RATE_LIMIT", options);
       if (status === 400) return new LlmError(message, "INVALID_REQUEST", options);
+      if (status === 413) return new LlmError(message, "INVALID_REQUEST", options);
       if (status !== undefined && status >= 500) return new LlmError(message, "SERVER", options);
       if (status === undefined && /JSON|stream|SSE/i.test(message)) return new LlmError(message, "MALFORMED_RESPONSE", options);
       return new LlmError(message, "SERVER", options);
@@ -267,7 +311,19 @@ export class QoderAdapter extends LlmAdapter {
       }
 
       const requestMessages = projectOffloadedImages(options.messages ?? [], (ref) => offloadedImageText(ref, undefined));
-      const resolveImage = this.imageResolver();
+      const baseResolveImage = this.imageResolver();
+      const imageUrlCache = new Map();
+      const imageUrlLengths = new Map();
+      const resolveImage = baseResolveImage ? async (ref, sig) => {
+        const key = ref?.attachmentId;
+        if (key !== undefined && imageUrlCache.has(key)) return imageUrlCache.get(key);
+        const url = await baseResolveImage(ref, sig);
+        if (key !== undefined) {
+          imageUrlCache.set(key, url);
+          imageUrlLengths.set(key, url.length);
+        }
+        return url;
+      } : undefined;
       let messages;
       try {
         messages = await buildQoderMessages(requestMessages, { system: options.system, signal, resolveImage });
@@ -278,11 +334,31 @@ export class QoderAdapter extends LlmAdapter {
       }
       if (messages.length === 0) throw new LlmError("Qoder request has no usable messages", "INVALID_REQUEST");
       const tools = toolDefinitions(options.tools);
+      const retainedImages = retainedImagesInOrder(requestMessages);
+      const encodedBytes = encodedBodyBytesOf(messages, tools);
+      if (encodedBytes > MAX_ENCODED_BODY_BYTES) {
+        const offloadImages = imageOffloadCountForBudget(encodedBytes, retainedImages, imageUrlLengths);
+        if (offloadImages > 0) {
+          throw new LlmError(
+            `Qoder request body (~${(encodedBytes / 1048576).toFixed(1)} MiB encoded) exceeds the ~28 MiB budget; offloading ${offloadImages} oldest image(s).`,
+            "IMAGE_OFFLOAD_REQUIRED",
+            { offloadImages },
+          );
+        }
+        if (encodedBytes > GATEWAY_HARD_ENCODED_BYTES) {
+          throw new LlmError(
+            `Qoder request body (~${(encodedBytes / 1048576).toFixed(1)} MiB encoded) exceeds the ~30 MiB gateway limit with no retained images left to offload.`,
+            "INVALID_REQUEST",
+            { status: 413 },
+          );
+        }
+      }
       const prompt = latestUserText(requestMessages);
       const credential = await this.upstream.resolveCredential();
       const isVl = model?.supportsImages === true;
 
-      for await (const event of this.upstream.streamChat(credential, {
+      try {
+        for await (const event of this.upstream.streamChat(credential, {
         modelKey: options.model,
         isVl,
         isReasoning,
@@ -362,6 +438,17 @@ export class QoderAdapter extends LlmAdapter {
           const parsed = textOfUsage(event.usage);
           if (parsed) usage = parsed;
         }
+      }
+      } catch (error) {
+        if ((error?.kind === "payload-too-large" || error?.status === 413) && retainedImages.length > 0) {
+          const offloadImages = Math.max(1, Math.min(retainedImages.length, Math.max(10, Math.ceil(retainedImages.length * 0.25))));
+          throw new LlmError(
+            `Qoder gateway returned HTTP 413; offloading ${offloadImages} oldest image(s) and retrying.`,
+            "IMAGE_OFFLOAD_REQUIRED",
+            { status: 413, offloadImages, cause: error },
+          );
+        }
+        throw error;
       }
       if (!sawFinishReason && !sawDone) {
         throw new LlmError("Qoder stream closed before completion", "STREAM_CLOSED");

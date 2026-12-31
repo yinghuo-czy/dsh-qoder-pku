@@ -99,6 +99,7 @@ function deepestBusinessCode(detail) {
 function classifyHttpStatus(status, detail) {
   if (/content|审核|敏感|policy|moderation/i.test(String(detail ?? ""))) return "content-policy";
   if (status === 401 || status === 403) return "auth";
+  if (status === 413) return "payload-too-large";
   if (status === 429) return "rate-limited";
   if (status === 400) return "invalid-request";
   if (status === 418 || status >= 500) return "transient";
